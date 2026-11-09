@@ -5,13 +5,15 @@
 (() => {
     const MODE_KEY = 'dormglide_mode';
 
-    // v1 categories — must match the DB check constraint exactly.
+    // Service categories — must match the DB check constraints exactly
+    // (products_service_category_check and service_requests_category_check,
+    // migration 28). Rides are not a service: students share an Uber, Lyft or
+    // taxi through the Ride split board instead (migration 29).
     const SERVICE_CATEGORIES = [
         { name: 'Tutoring & academic help', glyph: '📚' },
         { name: 'Tech help', glyph: '💻' },
         { name: 'Photography & video', glyph: '📸' },
         { name: 'Moving & carrying help', glyph: '🚚' },
-        { name: 'Rides & errands', glyph: '🚗' },
         { name: 'Pet sitting & dog walking', glyph: '🐶' },
         { name: 'Fitness & sports coaching', glyph: '🏋️' },
         { name: 'Music lessons', glyph: '🎸' },
@@ -37,7 +39,7 @@
         'Not allowed on Glyde: childcare or anything involving minors, medical or mental-health services, ' +
         'anything that requires a professional license, and doing academic work ' +
         'that someone else will submit as their own (tutoring is welcome — ghostwriting is not). ' +
-        'Rides are allowed only if you have a valid license and an insured, registered vehicle. ' +
+        'Paid rides in a personal car are not offered here either: to share an Uber, Lyft or taxi, use Ride split. ' +
         'Denison housing rules also apply: no running a shop out of a residence hall room, so hair, nails, lashes, ' +
         'tattoos, piercings and cooking-for-sale can\'t be offered here.';
 
@@ -191,6 +193,152 @@
         return data || null;
     };
 
+
+    // -----------------------------------------------------------------------
+    // Ride split: students share one Uber/Lyft/taxi and split the fare.
+    // DormGlide only matches riders; it never books transport or moves money.
+    // Tables: ride_splits + ride_split_riders (migration 29).
+    // -----------------------------------------------------------------------
+    const RIDE_DESTINATIONS = [
+        'CMH – John Glenn Columbus Airport',
+        'Downtown Columbus',
+        'Easton Town Center',
+        'Polaris Fashion Place',
+        'Columbus Greyhound / bus station',
+        'Newark, OH'
+    ];
+
+    const normalizeRide = (row) => {
+        if (!row) return null;
+        const riders = (Array.isArray(row.ride_split_riders) ? row.ride_split_riders : [])
+            .map((r) => ({ userId: r.user_id, name: r.rider_name || 'Student', joinedAt: r.joined_at }))
+            .sort((a, b) => new Date(a.joinedAt || 0) - new Date(b.joinedAt || 0));
+        const seats = Number(row.seats || 0);
+        return {
+            id: row.id,
+            userId: row.user_id,
+            posterName: row.poster_name || '',
+            origin: row.origin,
+            destination: row.destination,
+            departAt: row.depart_at,
+            flexNote: row.flex_note || '',
+            seats,
+            seatsLeft: Math.max(0, seats - riders.length),
+            estFareCents: row.est_fare_cents === null || row.est_fare_cents === undefined ? null : Number(row.est_fare_cents),
+            note: row.note || '',
+            status: row.status || 'open',
+            createdAt: row.created_at,
+            riders
+        };
+    };
+
+    // The trigger guards raise P0001 with a sentence written for the student.
+    const rideErrorMessage = (error, fallback) =>
+        (error && error.code === 'P0001' && error.message) ? error.message : fallback;
+
+    // "Table does not exist yet" — the board hides itself instead of erroring.
+    const isMissingTable = (error) =>
+        Boolean(error) && (error.code === '42P01' || error.code === 'PGRST205' || /does not exist|schema cache/i.test(String(error.message || '')));
+
+    // Returns { available, rides }. Shows open rides that have not left yet
+    // (2 hours of grace so riders can still find the thread at pickup time).
+    const fetchRideSplits = async () => {
+        const c = client();
+        if (!c) return { available: false, rides: [] };
+        const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+        const { data, error } = await c
+            .from('ride_splits')
+            .select('*, ride_split_riders(user_id, rider_name, joined_at)')
+            .eq('status', 'open')
+            .gte('depart_at', since)
+            .order('depart_at', { ascending: true })
+            .limit(50);
+        if (error) {
+            console.warn('[DormGlide] Ride split fetch failed:', error);
+            return { available: !isMissingTable(error), rides: [] };
+        }
+        return { available: true, rides: (data || []).map(normalizeRide) };
+    };
+
+    const createRideSplit = async ({ userId, posterName = '', origin, destination, departAt, flexNote = '', seats = 3, estFare = '', note = '' }) => {
+        const c = client();
+        if (!c) return { success: false, message: 'Ride split needs a live connection.' };
+        const fareNumber = Number(String(estFare || '').replace(/[^0-9.]/g, ''));
+        const { data, error } = await c
+            .from('ride_splits')
+            .insert({
+                user_id: userId,
+                poster_name: String(posterName || '').slice(0, 80) || null,
+                origin: String(origin || '').trim().slice(0, 80),
+                destination: String(destination || '').trim().slice(0, 80),
+                depart_at: departAt,
+                flex_note: String(flexNote || '').trim().slice(0, 60) || null,
+                seats: Math.min(5, Math.max(1, Number(seats) || 1)),
+                est_fare_cents: Number.isFinite(fareNumber) && fareNumber >= 1 ? Math.round(fareNumber * 100) : null,
+                note: String(note || '').trim().slice(0, 300) || null
+            })
+            .select('*, ride_split_riders(user_id, rider_name, joined_at)')
+            .single();
+        if (error) {
+            console.error('[DormGlide] Post ride failed:', error);
+            return { success: false, message: rideErrorMessage(error, 'Could not post your ride. Please try again.') };
+        }
+        return { success: true, ride: normalizeRide(data) };
+    };
+
+    const joinRideSplit = async ({ rideId, userId, riderName = '' }) => {
+        const c = client();
+        if (!c) return { success: false, message: 'Ride split needs a live connection.' };
+        const { error } = await c.from('ride_split_riders')
+            .insert({ ride_id: rideId, user_id: userId, rider_name: String(riderName || '').slice(0, 80) || null });
+        if (error) {
+            if (error.code === '23505') return { success: true, already: true };
+            console.error('[DormGlide] Join ride failed:', error);
+            return { success: false, message: rideErrorMessage(error, 'Could not join this ride. Please try again.') };
+        }
+        return { success: true };
+    };
+
+    // Used by a rider to leave, and by the poster to remove a rider.
+    const leaveRideSplit = async ({ rideId, userId }) => {
+        const c = client();
+        if (!c) return { success: false };
+        const { error } = await c.from('ride_split_riders').delete().eq('ride_id', rideId).eq('user_id', userId);
+        if (error) { console.error('[DormGlide] Leave ride failed:', error); return { success: false }; }
+        return { success: true };
+    };
+
+    const closeRideSplit = async ({ rideId, userId }) => {
+        const c = client();
+        if (!c) return { success: false };
+        const { error } = await c.from('ride_splits').update({ status: 'closed' }).eq('id', rideId).eq('user_id', userId);
+        if (error) { console.error('[DormGlide] Close ride failed:', error); return { success: false }; }
+        return { success: true };
+    };
+
+    // Per-person share of the estimated fare, now and if every seat fills.
+    const rideShare = (ride) => {
+        if (!ride || !ride.estFareCents) return null;
+        const money = (cents) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Math.ceil(cents / 100));
+        const ridersNow = 1 + ride.riders.length;
+        const ridersFull = 1 + ride.seats;
+        return {
+            total: money(ride.estFareCents),
+            now: money(ride.estFareCents / ridersNow),
+            full: money(ride.estFareCents / ridersFull),
+            ridersNow,
+            ridersFull
+        };
+    };
+
+    const formatRideTime = (value) => {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return '';
+        const day = date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+        const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        return `${day} · ${time}`;
+    };
+
     Object.assign(G, {
         REPORT_REASONS,
         fetchServiceRequests,
@@ -199,6 +347,14 @@
         createReport,
         fetchProviderStats,
         formatReplyTime,
-        fetchGlydeAdminCounts
+        fetchGlydeAdminCounts,
+        RIDE_DESTINATIONS,
+        fetchRideSplits,
+        createRideSplit,
+        joinRideSplit,
+        leaveRideSplit,
+        closeRideSplit,
+        rideShare,
+        formatRideTime
     });
 })();

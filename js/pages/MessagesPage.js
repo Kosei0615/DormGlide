@@ -1,3 +1,12 @@
+// Threads that start on the request board or the ride split board carry an id
+// like 'request_<uuid>' / 'ride_<uuid>' instead of a listing id.
+const threadLabel = (productId) => {
+    const id = String(productId || '');
+    if (id.startsWith('ride_')) return 'Ride split';
+    if (id.startsWith('request_')) return 'Glyde request';
+    return 'Listing';
+};
+
 const MessagesPage = ({ currentUser, onNavigate, profileTick = 0 }) => {
     const [chatContext, setChatContext] = React.useState(null);
     const [chatConversations, setChatConversations] = React.useState([]);
@@ -110,7 +119,7 @@ const MessagesPage = ({ currentUser, onNavigate, profileTick = 0 }) => {
         const supabaseConversations = (chatConversations || []).map((conversation) => ({
             otherUserId: conversation.otherUserId,
             productId: conversation.productId,
-            productTitle: allProducts.find((prod) => prod.id === conversation.productId)?.title || 'Listing',
+            productTitle: allProducts.find((prod) => prod.id === conversation.productId)?.title || threadLabel(conversation.productId),
             message: conversation.lastMessage || '',
             timestamp: conversation.lastMessageAt || conversation.createdAt,
             conversationId: conversation.id
@@ -157,7 +166,7 @@ const MessagesPage = ({ currentUser, onNavigate, profileTick = 0 }) => {
                     message: conversation.message,
                     timestamp: conversation.timestamp,
                     recentProductId: conversation.productId,
-                    recentProductTitle: conversation.productTitle || allProducts.find((item) => item.id === conversation.productId)?.title || 'Listing',
+                    recentProductTitle: conversation.productTitle || allProducts.find((item) => item.id === conversation.productId)?.title || threadLabel(conversation.productId),
                     conversationCount: (existing?.conversationCount || 0) + 1
                 });
             } else {

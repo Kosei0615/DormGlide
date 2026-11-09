@@ -17,6 +17,12 @@ const GlydeBrowse = ({ products, productsLoading = false, currentUser, onProduct
     const [postingRequest, setPostingRequest] = React.useState(false);
     const [chatRequest, setChatRequest] = React.useState(null);
     const [couriers, setCouriers] = React.useState([]);
+    // Ride split board reports whether its tables exist; the tile follows it.
+    const [ridesAvailable, setRidesAvailable] = React.useState(false);
+    const scrollToRides = () => {
+        setCategory('');
+        setTimeout(() => document.getElementById('glyde-rides')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    };
     React.useEffect(() => {
         let alive = true;
         if (!currentUser?.id || !window.DormGlideDelivery) { setCouriers([]); return undefined; }
@@ -108,13 +114,14 @@ const GlydeBrowse = ({ products, productsLoading = false, currentUser, onProduct
     return React.createElement('div', { className: 'glyde-browse' },
         React.createElement('section', { className: 'glyde-hero' },
             React.createElement('h1', null, 'Skills from students on your campus'),
-            React.createElement('p', null, 'Tutoring, moving help, food runs, photos, campus delivery — book a fellow student, or post what you\'re good at. Pay them directly at the session.'),
+            React.createElement('p', null, 'Tutoring, moving help, photos, campus delivery, ride splits to the airport — book a fellow student, or post what you\'re good at. Pay them directly at the session.'),
             React.createElement('div', { className: 'glyde-hero-actions' },
                 React.createElement('button', { className: 'btn btn-primary', onClick: handlePostService }, '➕ Offer a service'),
                 React.createElement('button', { className: 'btn glyde-hero-secondary', onClick: () => {
                     setShowRequestForm(true);
                     document.getElementById('glyde-board')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                } }, '🙋 Post what you need')
+                } }, '🙋 Post what you need'),
+                ridesAvailable && React.createElement('button', { className: 'btn glyde-hero-secondary', onClick: scrollToRides }, '🚕 Split a ride')
             )
         ),
 
@@ -151,7 +158,12 @@ const GlydeBrowse = ({ products, productsLoading = false, currentUser, onProduct
             },
                 React.createElement('span', { className: 'glyde-tile-glyph', 'aria-hidden': true }, entry.glyph),
                 React.createElement('span', { className: 'glyde-tile-label' }, entry.name)
-            ))
+            )),
+            // Not a service category: jumps to the Ride split board below.
+            ridesAvailable && React.createElement('button', { key: 'ride-split', className: 'glyde-tile glyde-tile-rides', onClick: scrollToRides },
+                React.createElement('span', { className: 'glyde-tile-glyph', 'aria-hidden': true }, '🚕'),
+                React.createElement('span', { className: 'glyde-tile-label' }, 'Ride split')
+            )
         ),
 
         // How Glyde works — the three-step model, money rule verbatim
@@ -186,7 +198,8 @@ const GlydeBrowse = ({ products, productsLoading = false, currentUser, onProduct
                 key: entry.name,
                 className: `glyde-chip ${category === entry.name ? 'active' : ''}`,
                 onClick: () => setCategory(category === entry.name ? '' : entry.name)
-            }, `${entry.glyph} ${entry.name}`))
+            }, `${entry.glyph} ${entry.name}`)),
+            ridesAvailable && React.createElement('button', { key: 'ride-split', className: 'glyde-chip', onClick: scrollToRides }, '🚕 Ride split')
         ),
 
         React.createElement('div', { className: 'glyde-toolbar' },
@@ -214,7 +227,7 @@ const GlydeBrowse = ({ products, productsLoading = false, currentUser, onProduct
                 React.createElement('div', { className: 'empty-content' },
                     React.createElement('span', { className: 'empty-icon', 'aria-hidden': true }, '✨'),
                     React.createElement('h2', null, category ? `No ${category} services yet` : 'Be the first to offer a skill'),
-                    React.createElement('p', null, 'Tutor a class you aced, cut hair, fix laptops, walk dogs, help someone move — your campus is looking for exactly what you can do.'),
+                    React.createElement('p', null, 'Tutor a class you aced, fix laptops, take photos, walk dogs, help someone move — your campus is looking for exactly what you can do.'),
                     React.createElement('div', { className: 'empty-actions' },
                         React.createElement('button', { className: 'btn btn-primary', onClick: handlePostService }, 'Post the first service')
                     )
@@ -228,6 +241,10 @@ const GlydeBrowse = ({ products, productsLoading = false, currentUser, onProduct
                     ratingSummary: ratingBySeller[product.sellerId] || null
                 }))
             ),
+
+        // Ride split board: share an Uber/Lyft/taxi. Hidden while a category filter is on.
+        window.DormGlideRideSplitBoard && React.createElement('div', { style: category ? { display: 'none' } : undefined },
+            React.createElement(window.DormGlideRideSplitBoard, { currentUser, onShowAuth, onAvailability: setRidesAvailable })),
 
         // "Looking for..." request board
         React.createElement('section', { className: 'glyde-board', id: 'glyde-board' },

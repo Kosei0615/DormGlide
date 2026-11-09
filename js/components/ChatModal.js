@@ -115,7 +115,7 @@ const ChatModal = ({
 
         setIsSending(true);
         try {
-            if (isBuyer && product?.id && !product?.requestedAt) {
+            if (isBuyer && hasListing && !product?.requestedAt) {
                 try {
                     await persistProductUpdate({
                         requestedAt: new Date().toISOString(),
@@ -173,7 +173,7 @@ const ChatModal = ({
             const intro = 'I want to proceed with this purchase. Payment options: Zelle, Venmo, or Cash.';
             const followUp = 'Can we confirm payment method, meetup location, and time?';
             setMessage(`${intro}\n${followUp}`);
-            if (isBuyer && product?.id) {
+            if (isBuyer && hasListing) {
                 try {
                     await persistProductUpdate({
                         buyerId: product?.buyerId || currentUser.id,
@@ -242,6 +242,11 @@ const ChatModal = ({
         : '';
 
     const listingStatus = String(product?.status || 'active').toLowerCase();
+    // Request-board and ride-split threads pass a product-shaped object whose id
+    // is 'request_<uuid>' / 'ride_<uuid>'. There is no listing behind it, so
+    // nothing may be written to products and the deal tools stay hidden.
+    const isThreadOnly = /^(request|ride)_/.test(String(product?.id || ''));
+    const hasListing = Boolean(product?.id) && !isThreadOnly;
     const isSeller = Boolean(currentUser?.id && product?.sellerId && currentUser.id === product.sellerId);
     const isBuyer = Boolean(currentUser?.id && product?.sellerId && currentUser.id !== product.sellerId);
     const soldAtValue = product?.soldAt ? new Date(product.soldAt).getTime() : null;
@@ -252,7 +257,7 @@ const ChatModal = ({
     );
 
     const persistProductUpdate = async (updates) => {
-        if (!window.DormGlideStorage?.updateProduct || !product?.id) return null;
+        if (!window.DormGlideStorage?.updateProduct || !hasListing) return null;
         let latestProduct = null;
         if (typeof getProductsFromStorage !== 'undefined') {
             try {
@@ -341,7 +346,7 @@ const ChatModal = ({
     };
 
     const handleBuyerProtectionReport = async () => {
-        if (!isBuyerProtectionOpen || !product?.id || !currentUser?.id) return;
+        if (!isBuyerProtectionOpen || !hasListing || !currentUser?.id) return;
 
         const issueType = (window.prompt(
             'Issue type (item_not_as_described, not_received, payment_issue, safety_concern, other):',
@@ -376,7 +381,7 @@ const ChatModal = ({
     };
 
     const handleBuyerConfirmReceived = async () => {
-        if (!product?.id || !isBuyer || isConfirming) return;
+        if (!hasListing || !isBuyer || isConfirming) return;
         if (!window.confirm('Confirm that you received this item from the seller?')) return;
 
         setIsConfirming(true);
@@ -402,7 +407,7 @@ const ChatModal = ({
     };
 
     const handleSellerConfirmSold = async () => {
-        if (!product?.id || !isSeller || isConfirming) return;
+        if (!hasListing || !isSeller || isConfirming) return;
 
         const method = (window.prompt('Payment method used? (cash, zelle, venmo)', product?.soldMethod || 'cash') || 'cash').trim().toLowerCase();
         if (!method) return;
@@ -512,11 +517,11 @@ const ChatModal = ({
             ),
             React.createElement('div', { className: 'chat-product-summary' },
                 React.createElement('div', { className: 'chat-product-title' }, product?.title || 'Listing'),
-                numericPrice !== null && React.createElement('span', { className: 'chat-product-price' },
+                numericPrice !== null && !isThreadOnly && React.createElement('span', { className: 'chat-product-price' },
                     `$${numericPrice.toLocaleString()}`
                 )
             ),
-            product?.id && React.createElement('div', { className: 'chat-deal-tools' },
+            hasListing && React.createElement('div', { className: 'chat-deal-tools' },
                 React.createElement('button', {
                     className: 'chat-tools-toggle',
                     type: 'button',
@@ -637,7 +642,9 @@ const ChatModal = ({
             (() => {
                 const stage = String(dealStatus || '').toLowerCase();
                 let starters;
-                if (dealKind === 'booking') {
+                if (dealKind === 'ride') {
+                    starters = ['Where should we meet for pickup?', 'Who is booking the ride?', "I'll Venmo my share when we arrive."];
+                } else if (dealKind === 'booking') {
                     starters = stage === 'meetup_arranged'
                         ? ["I'm here — where should we meet?", 'Running 5 min late, sorry!', 'Thanks — that was great!']
                         : stage === 'accepted'
