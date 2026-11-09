@@ -84,6 +84,9 @@ const TermsGate = ({ currentUser, onAccepted }) => {
             React.createElement('h2', null, "We've updated our Terms"),
             React.createElement('p', null,
                 'Please review and accept the Terms of Service and Privacy Policy to keep using DormGlide.'),
+            React.createElement('p', { className: 'terms-gate-change' },
+                React.createElement('strong', null, 'What changed: '),
+                'listings and services must follow your campus housing rules. For Denison, that is the Student Residence Agreement.'),
             React.createElement('label', { className: 'policy-checkbox-row terms-agree-row' },
                 React.createElement('input', {
                     type: 'checkbox',
