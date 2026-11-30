@@ -7413,3 +7413,6 @@ button, input, select, textarea {
 .partner-promo-continue { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 999px; background: #ea580c; color: #fff; font-weight: 900; font-size: 1rem; text-decoration: none; padding: 0 16px; }
 .partner-promo-continue:hover { background: #c2410c; color: #fff; }
 .partner-promo-fine { margin: 10px 0 0; font-size: 0.78rem; color: #64748b; line-height: 1.4; }
+
+.admin-promo-panel { border-color: #fdba74; }
+.admin-promo-note { margin: 0 0 10px; font-size: 0.85rem; color: #64748b; }

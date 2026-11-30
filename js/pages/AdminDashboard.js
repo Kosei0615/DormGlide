@@ -4,6 +4,19 @@ const AdminDashboard = ({ onNavigate, currentUser }) => {
     const [glydeCounts, setGlydeCounts] = React.useState(null);
     const [delivery, setDelivery] = React.useState(null);
     const [deliveryTick, setDeliveryTick] = React.useState(0);
+    const [promoFunnel, setPromoFunnel] = React.useState(null);
+
+    // Partner deal funnel (migration 31; admin-only RPC).
+    React.useEffect(() => {
+        const info = window.DormGlidePartnerPromoInfo;
+        const client = window.SupabaseClient;
+        if (!info || !client?.rpc) return undefined;
+        let mounted = true;
+        client.rpc('promo_funnel', { p_promo_id: info.id }).then(({ data, error }) => {
+            if (mounted && !error && data) setPromoFunnel({ ...data, info });
+        }).catch(() => {});
+        return () => { mounted = false; };
+    }, []);
     React.useEffect(() => {
         let mounted = true;
         window.DormGlideGlyde?.fetchGlydeAdminCounts?.().then((counts) => { if (mounted) setGlydeCounts(counts); });
@@ -157,7 +170,26 @@ const AdminDashboard = ({ onNavigate, currentUser }) => {
     const renderOverviewTab = () => {
         const stats = calculatePlatformStats();
         
+        const steps = [['view', 'saw the banner'], ['open', 'opened the code'], ['copy', 'copied the code'], ['continue', 'went to the partner']];
+        const pct = (n) => {
+            const base = promoFunnel?.totals?.view || 0;
+            return base > 0 ? ` (${Math.round((n / base) * 100)}%)` : '';
+        };
+
         return React.createElement('div', { className: 'admin-overview' },
+            promoFunnel && React.createElement('section', { className: 'admin-glyde-panel admin-promo-panel' },
+                React.createElement('h3', null, `🍕 Partner deal: ${promoFunnel.info.partner}`),
+                React.createElement('p', { className: 'admin-promo-note' },
+                    `Code ${promoFunnel.info.code} · ends ${promoFunnel.info.endsLabel} · unique students. Orders that used the code are only in Harvest's Toast Discounts report.`),
+                React.createElement('div', { className: 'admin-glyde-totals' },
+                    steps.map(([key, label]) => React.createElement('div', { key },
+                        React.createElement('strong', null, promoFunnel.totals?.[key] ?? 0), ` ${label}`, key !== 'view' ? pct(promoFunnel.totals?.[key] ?? 0) : ''))),
+                Array.isArray(promoFunnel.days) && promoFunnel.days.length > 0 && React.createElement('table', { className: 'admin-glyde-table' },
+                    React.createElement('thead', null, React.createElement('tr', null,
+                        React.createElement('th', null, 'Day'), steps.map(([key, label]) => React.createElement('th', { key }, label)))),
+                    React.createElement('tbody', null, promoFunnel.days.map((d) => React.createElement('tr', { key: d.day },
+                        React.createElement('td', null, d.day), steps.map(([key]) => React.createElement('td', { key }, d[key] ?? 0))))))
+            ),
             delivery && React.createElement('section', { className: 'admin-glyde-panel admin-delivery-panel' },
                 React.createElement('h3', null, '🛼 Campus Delivery'),
                 (delivery.providers || []).length === 0 && React.createElement('p', null, 'No couriers enrolled yet.'),

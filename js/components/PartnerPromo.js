@@ -19,6 +19,23 @@
 
     const DISMISS_KEY = `dormglide_promo_dismissed_${PARTNER_PROMO.id}`;
 
+    // Funnel tracking (migration 31). Fire-and-forget: a failed log never
+    // affects the banner. The database keeps one row per student per step per
+    // day; the session guard below just avoids repeat network calls.
+    const logged = new Set();
+    const track = (event) => {
+        const key = `${event}:${new Date().toDateString()}`;
+        if (logged.has(key)) return;
+        logged.add(key);
+        try {
+            const client = window.SupabaseClient;
+            if (!client?.rpc) return;
+            client.rpc('log_promo_event', { p_promo_id: PARTNER_PROMO.id, p_event: event })
+                .then(({ error }) => { if (error) console.warn('[DormGlide] promo log failed:', error.message); })
+                .catch(() => {});
+        } catch (_e) { /* never block the UI */ }
+    };
+
     const isActive = () => !PARTNER_PROMO.endsAt || Date.now() < new Date(PARTNER_PROMO.endsAt).getTime();
 
     // Granville restaurant, so only Denison accounts see it.
@@ -70,6 +87,7 @@
         }, [onClose]);
 
         const copy = () => {
+            track('copy');
             if (copyText(PARTNER_PROMO.code)) {
                 setCopied(true);
                 window.DormGlideToast?.success?.('Code copied.');
@@ -78,6 +96,7 @@
 
         // A real link (not window.open) so phone browsers never block the new tab.
         const onContinue = () => {
+            track('continue');
             copyText(PARTNER_PROMO.code);
             window.setTimeout(onClose, 300);
         };
@@ -119,14 +138,17 @@
         const [dismissed, setDismissed] = React.useState(readDismissed);
         const [open, setOpen] = React.useState(false);
         const close = React.useCallback(() => setOpen(false), []);
+        const visible = isActive() && isEligible(currentUser) && !dismissed;
 
-        if (!isActive() || !isEligible(currentUser) || dismissed) return null;
+        React.useEffect(() => { if (visible) track('view'); }, [visible]);
+
+        if (!visible) return null;
 
         return React.createElement(React.Fragment, null,
             React.createElement('div', { className: 'partner-promo' },
                 React.createElement('button', {
                     className: 'partner-promo-main',
-                    onClick: () => setOpen(true),
+                    onClick: () => { track('open'); setOpen(true); },
                     'aria-haspopup': 'dialog'
                 },
                     React.createElement('span', { className: 'partner-promo-icon', 'aria-hidden': true }, '🍕'),
@@ -149,4 +171,5 @@
     };
 
     window.DormGlidePartnerPromo = PartnerPromoBanner;
+    window.DormGlidePartnerPromoInfo = { id: PARTNER_PROMO.id, partner: PARTNER_PROMO.partner, code: PARTNER_PROMO.code, endsLabel: PARTNER_PROMO.endsLabel };
 })();
