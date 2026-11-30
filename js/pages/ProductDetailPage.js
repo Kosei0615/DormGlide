@@ -1,4 +1,4 @@
-const ProductDetailPage = ({ product, onNavigate, currentUser, onShowAuth, onProductUpdate, allProducts = [], profileTick = 0 }) => {
+const ProductDetailPage = ({ product, onNavigate, currentUser, onShowAuth, onProductUpdate, onListingDeleted, allProducts = [], profileTick = 0 }) => {
     const [isImageModalOpen, setIsImageModalOpen] = React.useState(false);
     const [currentImageIndex, setCurrentImageIndex] = React.useState(0);
     const [isSaved, setIsSaved] = React.useState(false);
@@ -432,6 +432,8 @@ const ProductDetailPage = ({ product, onNavigate, currentUser, onShowAuth, onPro
             await window.DormGlideStorage.deleteProduct(product.id);
             // Best-effort: remove the listing's photos from Storage (owner-only per RLS).
             window.DormGlidePhotos?.deleteListingPhotoUrls?.(product.images || []);
+            // Drop it from the market list already in memory, or it reappears on Browse until a full reload.
+            if (onListingDeleted) onListingDeleted(product.id);
             toast.success('Listing deleted successfully.');
             onNavigate('dashboard', null, { tab: 'sales' });
         } catch (error) {

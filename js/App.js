@@ -633,6 +633,7 @@ const App = () => {
                     currentUser: currentUser,
                     onShowAuth: (mode) => openAuthModal(mode),
                     onProductUpdate: handleProductUpdate,
+                    onListingDeleted: handleListingDeleted,
                     allProducts: products
                 });
             case 'sell':
