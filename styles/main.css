@@ -7378,3 +7378,38 @@ button, input, select, textarea {
 .admin-courier-link { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .admin-courier-link .btn-sm { padding: 6px 12px; font-size: 0.85rem; }
 .admin-glyde-table td { vertical-align: top; }
+
+/* Partner promo banner + leaving-DormGlide popup (js/components/PartnerPromo.js) */
+.partner-promo { position: relative; display: flex; align-items: stretch; margin: 0 0 16px; border-radius: 16px; background: linear-gradient(120deg, #7c2d12 0%, #c2410c 55%, #ea580c 100%); color: #fff; box-shadow: 0 8px 22px rgba(194, 65, 12, 0.25); overflow: hidden; }
+.partner-promo-main { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 8px 12px 14px; background: none; border: none; color: inherit; text-align: left; cursor: pointer; font-family: inherit; }
+.partner-promo-icon { font-size: 1.9rem; line-height: 1; flex-shrink: 0; }
+.partner-promo-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.partner-promo-tag { font-size: 0.68rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: #fed7aa; }
+.partner-promo-text strong { font-size: 1.05rem; font-weight: 900; line-height: 1.2; }
+.partner-promo-sub { font-size: 0.8rem; color: #ffedd5; }
+.partner-promo-cta { margin-left: auto; flex-shrink: 0; background: #fff; color: #9a3412; font-weight: 900; font-size: 0.85rem; padding: 9px 14px; border-radius: 999px; white-space: nowrap; }
+.partner-promo-main:hover .partner-promo-cta { background: #ffedd5; }
+.partner-promo-main:focus-visible { outline: 3px solid #fde68a; outline-offset: -3px; }
+.partner-promo-dismiss { width: 44px; flex-shrink: 0; background: none; border: none; color: #ffedd5; font-size: 1.3rem; cursor: pointer; }
+.partner-promo-dismiss:hover { color: #fff; background: rgba(255,255,255,0.08); }
+@media (max-width: 520px) {
+    .partner-promo-main { gap: 12px; padding: 12px 40px 12px 14px; }
+    .partner-promo-cta, .partner-promo-sub { display: none; }
+    .partner-promo-tag { white-space: nowrap; }
+    .partner-promo-text strong { white-space: nowrap; }
+    .partner-promo-dismiss { position: absolute; top: 0; right: 0; width: 40px; height: 40px; }
+}
+.partner-promo-cta-inline { display: none; font-size: 0.85rem; font-weight: 900; color: #fff; text-decoration: underline; text-underline-offset: 3px; margin-top: 2px; }
+@media (max-width: 520px) { .partner-promo-cta-inline { display: inline; } }
+.partner-promo-overlay { position: fixed; inset: 0; z-index: 1200; background: rgba(15, 23, 42, 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.partner-promo-modal { position: relative; background: #fff; color: #1f2937; border-radius: 18px; width: min(420px, 100%); padding: 24px 20px 18px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.3); }
+.partner-promo-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%; border: none; background: #f1f5f9; font-size: 1.2rem; cursor: pointer; }
+.partner-promo-modal-icon { font-size: 2.4rem; line-height: 1; }
+.partner-promo-modal h2 { margin: 8px 24px 6px; font-size: 1.2rem; line-height: 1.25; }
+.partner-promo-lead { margin: 0 0 14px; font-size: 0.95rem; color: #475569; line-height: 1.4; }
+.partner-promo-code-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 2px dashed #fb923c; background: #fff7ed; border-radius: 12px; padding: 8px 8px 8px 14px; margin-bottom: 14px; }
+.partner-promo-code { font-family: ui-monospace, Menlo, monospace; font-size: 1.35rem; font-weight: 800; letter-spacing: 0.06em; color: #9a3412; user-select: all; }
+.partner-promo-copy { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1.5px solid #fdba74; background: #fff; color: #9a3412; font-weight: 800; font-size: 0.9rem; cursor: pointer; white-space: nowrap; }
+.partner-promo-continue { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 999px; background: #ea580c; color: #fff; font-weight: 900; font-size: 1rem; text-decoration: none; padding: 0 16px; }
+.partner-promo-continue:hover { background: #c2410c; color: #fff; }
+.partner-promo-fine { margin: 10px 0 0; font-size: 0.78rem; color: #64748b; line-height: 1.4; }

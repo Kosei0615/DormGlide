@@ -331,6 +331,7 @@ const HomePage = ({ products, productsLoading = false, onProductClick, onNavigat
     if (mode === 'glyde' && window.DormGlideGlydeBrowse) {
         return React.createElement('div', { className: 'home-page glyde-home' },
             modeSwitch,
+            window.DormGlidePartnerPromo && React.createElement(window.DormGlidePartnerPromo, { currentUser }),
             React.createElement(window.DormGlideGlydeBrowse, {
                 products,
                 productsLoading,
@@ -344,6 +345,7 @@ const HomePage = ({ products, productsLoading = false, onProductClick, onNavigat
 
     return React.createElement('div', { className: 'home-page' },
         modeSwitch,
+        window.DormGlidePartnerPromo && React.createElement(window.DormGlidePartnerPromo, { currentUser }),
 
         // Hero Section
         React.createElement('section', { className: 'hero-section reveal-on-scroll' },
